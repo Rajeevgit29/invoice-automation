@@ -3,24 +3,16 @@
 import { transactionFormSchema } from "@/forms/transactions"
 import { ActionState } from "@/lib/actions"
 import { getCurrentUser } from "@/lib/auth"
-import {
-  getDirectorySize,
-  getTransactionFileUploadPath,
-  getUserUploadsDirectory,
-  safePathJoin,
-  unsortedFilePath,
-} from "@/lib/files"
-import { createFile, deleteFile, getFileById, updateFile } from "@/models/files"
-import {
-  createTransaction,
-  TransactionData,
-  updateTransactionFiles,
-  findDuplicateTransaction,
-} from "@/models/transactions"
+import { getDirectorySize, getUserUploadsDirectory, safePathJoin, unsortedFilePath } from "@/lib/files"
+import { PROCESSING_STATUS } from "@/lib/invoice-status"
+import { moveFile } from "@/lib/process-invoice"
+import { saveFileAsTransaction } from "@/lib/save-transaction"
+import { createFile, deleteFile, getFileById } from "@/models/files"
+import { findDuplicateTransaction, TransactionData } from "@/models/transactions"
 import { updateUser } from "@/models/users"
 import { Transaction } from "@/prisma/client"
 import { randomUUID } from "crypto"
-import { mkdir, readFile, rename, writeFile } from "fs/promises"
+import { mkdir, readFile, writeFile } from "fs/promises"
 import { revalidatePath } from "next/cache"
 import path from "path"
 
@@ -61,26 +53,14 @@ export async function saveFileAsTransactionAction(
       }
     }
 
-    const transaction = await createTransaction(user.id, validatedForm.data)
+    // Stops the worker from saving the same invoice at the same moment
+    const { queued, processing, needsReview, failed, manual } = PROCESSING_STATUS
+    const job = { fileId: file.id, userId: user.id }
+    if (!(await moveFile(job, [null, queued, processing, needsReview, failed, manual], manual))) {
+      return { success: false, error: "This invoice has already been saved. Refresh the page." }
+    }
 
-    // Move file to processed location
-    const userUploadsDirectory = getUserUploadsDirectory(user)
-    const originalFileName = path.basename(file.path)
-    const newRelativeFilePath = getTransactionFileUploadPath(file.id, originalFileName, transaction)
-
-    // Move file to new location and name
-    const oldFullFilePath = safePathJoin(userUploadsDirectory, file.path)
-    const newFullFilePath = safePathJoin(userUploadsDirectory, newRelativeFilePath)
-    await mkdir(path.dirname(newFullFilePath), { recursive: true })
-    await rename(path.resolve(oldFullFilePath), path.resolve(newFullFilePath))
-
-    // Update file record
-    await updateFile(file.id, user.id, {
-      path: newRelativeFilePath,
-      isReviewed: true,
-    })
-
-    await updateTransactionFiles(transaction.id, user.id, [file.id])
+    const transaction = await saveFileAsTransaction(user, file, validatedForm.data)
 
     revalidatePath("/unsorted")
     revalidatePath("/transactions")
@@ -90,6 +70,15 @@ export async function saveFileAsTransactionAction(
     console.error("Failed to save transaction:", error)
     return { success: false, error: `Failed to save transaction: ${error}` }
   }
+}
+
+/** Stops background processing, so a person can enter the details by hand. */
+export async function takeOverFileAction(fileId: string): Promise<ActionState<null>> {
+  const user = await getCurrentUser()
+  const { queued, processing, manual } = PROCESSING_STATUS
+  const isTaken = await moveFile({ fileId, userId: user.id }, [queued, processing], manual)
+  revalidatePath("/unsorted")
+  return isTaken ? { success: true } : { success: false, error: "This invoice has just been processed" }
 }
 
 export async function deleteUnsortedFileAction(

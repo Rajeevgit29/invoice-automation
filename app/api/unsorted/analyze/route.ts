@@ -1,16 +1,12 @@
-import { analyzeTransaction, AnalysisResult } from "@/ai/analyze"
-import { loadAttachmentsForAI } from "@/ai/attachments"
-import { buildLLMPrompt } from "@/ai/prompt"
-import { fieldsToJsonSchema } from "@/ai/schema"
+import { AnalysisResult } from "@/ai/analyze"
+import { analyzeFile, isRateLimited } from "@/ai/analyze-file"
 import { ActionState } from "@/lib/actions"
 import { getSession, isAiBalanceExhausted, isSubscriptionExpired } from "@/lib/auth"
-import { DEFAULT_PROMPT_ANALYSE_NEW_FILE } from "@/models/defaults"
+import { isBackgroundEnabled } from "@/lib/invoice-queue"
+import { PROCESSING_STATUS } from "@/lib/invoice-status"
+import { moveFile } from "@/lib/process-invoice"
 import { getFileById } from "@/models/files"
-import { getCategories } from "@/models/categories"
-import { getFields } from "@/models/fields"
-import { getProjects } from "@/models/projects"
-import { getSettings } from "@/models/settings"
-import { getUserById, updateUser } from "@/models/users"
+import { getUserById } from "@/models/users"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest) {
@@ -76,9 +72,21 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  let attachments
+  if (isBackgroundEnabled()) {
+    // Take the file away from the worker first, so it isn't read and saved twice
+    const { needsReview, failed, manual } = PROCESSING_STATUS
+    const isTaken = await moveFile({ fileId, userId: user.id }, [null, needsReview, failed, manual], manual)
+    if (!isTaken) {
+      return NextResponse.json<ActionState<AnalysisResult>>(
+        { success: false, error: "This invoice is already being processed. Refresh the page to see it." },
+        { status: 409 }
+      )
+    }
+  }
+
+  let results: ActionState<AnalysisResult>
   try {
-    attachments = await loadAttachmentsForAI(user, file)
+    results = await analyzeFile(user, file)
   } catch (error) {
     console.error("Failed to retrieve files:", error)
     return NextResponse.json<ActionState<AnalysisResult>>(
@@ -87,26 +95,5 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const settings = await getSettings(user.id)
-  const fields = await getFields(user.id)
-  const categories = await getCategories(user.id)
-  const projects = await getProjects(user.id)
-
-  const prompt = buildLLMPrompt(
-    settings.prompt_analyse_new_file || DEFAULT_PROMPT_ANALYSE_NEW_FILE,
-    fields,
-    categories,
-    projects
-  )
-
-  const schema = fieldsToJsonSchema(fields)
-
-  const results = await analyzeTransaction(prompt, schema, attachments, file.id, user.id)
-
-  if (results.data?.tokensUsed && results.data.tokensUsed > 0) {
-    await updateUser(user.id, { aiBalance: { decrement: 1 } })
-  }
-
-  const isRateLimited = !results.success && /\(HTTP 429\)/.test(results.error || "")
-  return NextResponse.json(results, { status: isRateLimited ? 429 : 200 })
+  return NextResponse.json(results, { status: isRateLimited(results) ? 429 : 200 })
 }

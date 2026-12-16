@@ -1,5 +1,5 @@
 import config from "@/lib/config"
-import { getSelfHostedUser, getUserByEmail, getUserById, SELF_HOSTED_USER } from "@/models/users"
+import { getSelfHostedUser, getUserByEmail, getUserById } from "@/models/users"
 import { User } from "@/prisma/client"
 import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
@@ -10,6 +10,8 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { prisma } from "./db"
 import { resend, sendOTPCodeEmail } from "./email"
+
+export { isAiBalanceExhausted, isSubscriptionExpired } from "./plan-limits"
 
 export type UserProfile = {
   id: string
@@ -101,18 +103,4 @@ export async function getCurrentUser(): Promise<User> {
 
   // No session or user found
   redirect(config.auth.loginUrl)
-}
-
-export function isSubscriptionExpired(user: User) {
-  if (config.selfHosted.isEnabled) {
-    return false
-  }
-  return user.membershipExpiresAt && user.membershipExpiresAt < new Date()
-}
-
-export function isAiBalanceExhausted(user: User) {
-  if (config.selfHosted.isEnabled || user.membershipPlan === SELF_HOSTED_USER.membershipPlan) {
-    return false
-  }
-  return user.aiBalance <= 0
 }

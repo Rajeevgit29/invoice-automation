@@ -6,7 +6,11 @@ import { Card } from "@/components/ui/card"
 import { AnalyzeAllButton } from "@/components/unsorted/analyze-all-button"
 import { AnalyzeConcurrencyBadge } from "@/components/unsorted/analyze-concurrency-badge"
 import AnalyzeForm from "@/components/unsorted/analyze-form"
+import { BackgroundProgress } from "@/components/unsorted/background-progress"
+import { ProcessingStatusPanel } from "@/components/unsorted/processing-status-panel"
 import { getCurrentUser } from "@/lib/auth"
+import { isBackgroundEnabled } from "@/lib/invoice-queue"
+import { isInProgress } from "@/lib/invoice-status"
 import { getAnalyzeConcurrency, isLLMConfigured } from "@/lib/llm-config"
 import { getCategories } from "@/models/categories"
 import { getCurrencies } from "@/models/currencies"
@@ -33,6 +37,8 @@ export default async function UnsortedPage() {
   const settings = await getSettings(user.id)
   const analyzeConcurrency = getAnalyzeConcurrency()
   const canAnalyze = isLLMConfigured()
+  const isBackground = isBackgroundEnabled()
+  const inProgressCount = files.filter((file) => isInProgress(file.processingStatus)).length
 
   return (
     <>
@@ -52,6 +58,8 @@ export default async function UnsortedPage() {
         </Alert>
       )}
 
+      {isBackground && <BackgroundProgress count={inProgressCount} />}
+
       <main className="flex flex-col gap-5">
         {files.map((file) => (
           <Card
@@ -66,16 +74,21 @@ export default async function UnsortedPage() {
             </div>
 
             <div className="w-full">
-              <AnalyzeForm
-                file={file}
-                categories={categories}
-                projects={projects}
-                currencies={currencies}
-                fields={fields}
-                settings={settings}
-                analyzeConcurrency={analyzeConcurrency}
-                canAnalyze={canAnalyze}
-              />
+              {isInProgress(file.processingStatus) ? (
+                <ProcessingStatusPanel fileId={file.id} filename={file.filename} status={file.processingStatus} />
+              ) : (
+                <AnalyzeForm
+                  file={file}
+                  categories={categories}
+                  projects={projects}
+                  currencies={currencies}
+                  fields={fields}
+                  settings={settings}
+                  analyzeConcurrency={analyzeConcurrency}
+                  canAnalyze={canAnalyze}
+                  isBackground={isBackground}
+                />
+              )}
             </div>
           </Card>
         ))}

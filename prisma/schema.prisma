@@ -161,8 +161,12 @@ model File {
   isReviewed        Boolean  @default(false) @map("is_reviewed")
   isSplitted        Boolean  @default(false) @map("is_splitted")
   cachedParseResult Json?    @map("cached_parse_result")
+  // Background worker only. See lib/invoice-status.ts for the values.
+  processingStatus  String?  @map("processing_status")
+  processingNote    String?  @map("processing_note")
   createdAt         DateTime @default(now()) @map("created_at")
 
+  @@index([isReviewed, processingStatus])
   @@map("files")
 }
 

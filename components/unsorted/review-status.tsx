@@ -1,8 +1,10 @@
 import { InvoiceReview } from "@/lib/invoice-review"
 import { CircleCheckBig, TriangleAlert } from "lucide-react"
 
-export function ReviewStatus({ review }: { review: InvoiceReview }) {
-  if (review.canAutoSave) {
+export function ReviewStatus({ review, note }: { review: InvoiceReview; note?: string | null }) {
+  const issues = note ? [note, ...review.issues] : review.issues
+
+  if (issues.length === 0) {
     return (
       <div
         role="status"
@@ -21,7 +23,7 @@ export function ReviewStatus({ review }: { review: InvoiceReview }) {
         Needs review before saving
       </p>
       <ul className="list-disc pl-10 pt-1">
-        {review.issues.map((issue) => (
+        {issues.map((issue) => (
           <li key={issue}>{issue}</li>
         ))}
       </ul>

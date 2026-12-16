@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { ActionState } from "@/lib/actions"
 import { analyzeLimiter, analyzeProgress } from "@/lib/analyze-queue"
 import { reviewInvoice } from "@/lib/invoice-review"
+import { isReadableByAI, PROCESSING_STATUS } from "@/lib/invoice-status"
 import { Category, Currency, Field, File, Project, Transaction } from "@/prisma/client"
 import { format } from "date-fns"
 import { ArrowDownToLine, Brain, Loader2, Trash2 } from "lucide-react"
@@ -30,9 +31,6 @@ const MAX_ANALYZE_RETRIES = 8
 // Files already started automatically in this tab. A failed file isn't retried on its own,
 // because every attempt costs money. The "Analyze" button still works.
 const autoAnalyzedFileIds = new Set<string>()
-
-// Other formats can't be shown to the AI as an image
-const canAnalyzeMimetype = (mimetype: string) => mimetype.startsWith("image/") || mimetype === "application/pdf"
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -66,6 +64,7 @@ export default function AnalyzeForm({
   settings,
   analyzeConcurrency,
   canAnalyze,
+  isBackground,
 }: {
   file: File
   categories: Category[]
@@ -75,6 +74,8 @@ export default function AnalyzeForm({
   settings: Record<string, string>
   analyzeConcurrency: number
   canAnalyze: boolean
+  /** The worker reads new files, so this page shouldn't start by itself. */
+  isBackground: boolean
 }) {
   const { showNotification } = useNotification()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -82,7 +83,9 @@ export default function AnalyzeForm({
     Object.keys(file.cachedParseResult || {}).length > 0
   )
   const [analyzeStep, setAnalyzeStep] = useState<string>("")
-  const [analyzeError, setAnalyzeError] = useState<string>("")
+  const [analyzeError, setAnalyzeError] = useState<string>(
+    file.processingStatus === PROCESSING_STATUS.failed ? file.processingNote || "" : ""
+  )
   const [deleteState, deleteAction, isDeleting] = useActionState(deleteUnsortedFileAction, null)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
@@ -153,6 +156,11 @@ export default function AnalyzeForm({
   }, [file.filename, settings, extraFields, file.cachedParseResult])
   const [formData, setFormData] = useState(initialFormState)
   const review = useMemo(() => reviewInvoice(formData, settings.default_currency), [formData, settings.default_currency])
+
+  // For example a possible duplicate. Reading the file again replaces it.
+  const [workerNote, setWorkerNote] = useState(
+    file.processingStatus === PROCESSING_STATUS.needsReview ? file.processingNote : null
+  )
 
   const formRef = useRef<HTMLFormElement>(null)
   const isAutoSavePending = useRef(false)
@@ -258,6 +266,7 @@ export default function AnalyzeForm({
       } else {
         analyzeProgress.setState(file.id, "done")
         setHasAnalyzed(true)
+        setWorkerNote(null)
         const nonEmptyFields = Object.fromEntries(
           Object.entries(results.data?.output || {}).filter(
             ([, value]) => value !== null && value !== undefined && value !== ""
@@ -278,10 +287,11 @@ export default function AnalyzeForm({
 
   const shouldAutoAnalyze =
     canAnalyze &&
+    !isBackground &&
     settings.auto_analyze !== "false" &&
     !hasAnalyzed &&
     !file.isSplitted &&
-    canAnalyzeMimetype(file.mimetype)
+    isReadableByAI(file.mimetype)
 
   useEffect(() => {
     if (!shouldAutoAnalyze) return
@@ -324,7 +334,7 @@ export default function AnalyzeForm({
 
       <div>{analyzeError && <FormError>{analyzeError}</FormError>}</div>
 
-      {hasAnalyzed && !isAnalyzing && <ReviewStatus review={review} />}
+      {hasAnalyzed && !isAnalyzing && <ReviewStatus review={review} note={workerNote} />}
 
       <form ref={formRef} className="space-y-4" action={saveAsTransaction}>
         <input type="hidden" name="fileId" value={file.id} />

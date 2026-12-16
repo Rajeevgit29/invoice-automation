@@ -1,3 +1,4 @@
+# Starts everything with one command: docker compose up -d --build
 services:
   app:
     build:
@@ -5,7 +6,7 @@ services:
       dockerfile: Dockerfile
     image: taxhacker:local
     ports:
-      - "127.0.0.1:7331:7331"
+      - "127.0.0.1:${APP_PORT:-7331}:7331"
     # AI keys. Anything listed under "environment" takes priority.
     env_file: .env
     environment:
@@ -14,9 +15,52 @@ services:
       - UPLOAD_PATH=/app/data/uploads
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taxhacker}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+      - REDIS_URL=redis://redis:6379
     volumes:
       - ./data:/app/data
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7331/self-hosted').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "local"
+      options:
+        max-size: "100M"
+        max-file: "3"
+
+  # Reads queued invoices and runs the daily summary, even when no browser is open
+  worker:
+    image: taxhacker:local
+    pull_policy: never
+    entrypoint: ["node", "--import", "tsx", "worker/index.ts"]
+    command: []
+    env_file: .env
+    environment:
+      - NODE_ENV=production
+      - SELF_HOSTED_MODE=true
+      - UPLOAD_PATH=/app/data/uploads
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taxhacker}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # The app creates the database tables first
+    depends_on:
+      app:
+        condition: service_healthy
+    # Time to finish the current invoices when stopping
+    stop_grace_period: 2m
     security_opt:
       - no-new-privileges:true
     logging:
@@ -27,6 +71,7 @@ services:
 
   cron:
     image: taxhacker:local
+    pull_policy: never
     environment:
       - NODE_ENV=production
       - SELF_HOSTED_MODE=true
@@ -39,8 +84,8 @@ services:
       - ./etc/crontab:/mnt/crontab:ro
     restart: unless-stopped
     depends_on:
-      - postgres
-      - app
+      app:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     command: ["docker-cron-entrypoint.sh"]
@@ -52,7 +97,6 @@ services:
 
   postgres:
     image: postgres:17-alpine
-    container_name: taxhacker-postgres
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}
@@ -60,8 +104,29 @@ services:
     volumes:
       - ./pgdata:/var/lib/postgresql/data
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "local"
+      options:
+        max-size: "100M"
+        max-file: "3"
+
+  # Only holds the queue. If it's lost, the worker rebuilds it from PostgreSQL.
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     security_opt:
       - no-new-privileges:true
     logging:
