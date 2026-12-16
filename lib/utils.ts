@@ -11,7 +11,8 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatCurrency(total: number, currency: string) {
   try {
-    return new Intl.NumberFormat(LOCALE, {
+    // Rupees are grouped in lakhs and crores: ₹32,16,680.00
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : LOCALE, {
       style: "currency",
       currency: currency,
       minimumFractionDigits: 2,

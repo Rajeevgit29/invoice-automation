@@ -2,7 +2,9 @@
 
 Take a photo of an invoice and it appears in your dashboard. AI reads the details, GST checks confirm that the numbers add up, and anything doubtful waits for a person.
 
-![An invoice held for review because the total doesn't add up](docs/screenshots/review.png)
+![Dashboard with monthly income and expenses, a breakdown by category, and totals in rupees](docs/screenshots/dashboard.png)
+
+*All screenshots use made-up sample data.*
 
 ## How it works
 
@@ -10,6 +12,20 @@ Take a photo of an invoice and it appears in your dashboard. AI reads the detail
 2. **Read:** the AI extracts the supplier, date, invoice number, GSTINs, taxable value, taxes, total and line items.
 3. **Check:** the app validates the GSTIN and confirms that the taxable value plus tax matches the total.
 4. **Save or review:** invoices that pass every check are saved automatically. The rest stay in the review queue with the reasons listed.
+
+## Screenshots
+
+**Review:** the app explains why an invoice was held. Here the AI misread the total.
+
+![An invoice held for review because the taxable value plus tax doesn't match the total](docs/screenshots/review.png)
+
+**Transactions:** every saved invoice, with search, filters and CSV export.
+
+![Transactions table with supplier, date, category, total and invoice number](docs/screenshots/transactions.png)
+
+**Phone:** open the camera straight from the dashboard.
+
+<img src="docs/screenshots/phone.png" alt="Phone dashboard with a button to take a photo of an invoice" width="300">
 
 ## Architecture
 
@@ -39,6 +55,7 @@ This is a modified version of [TaxHacker](https://github.com/vas3k/TaxHacker) by
 - **Review step:** only verified invoices are saved automatically, and problems are explained as you edit
 - **Server-side AI keys:** keys are read from `.env` and never stored in the database or sent to the browser
 - **Phone camera button** on the dashboard
+- **Indian number format:** rupees are shown in lakhs and crores
 - **Setup fixes:** database commands read `.env`, and the app starts on the documented port
 
 ## Run it
