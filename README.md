@@ -11,6 +11,24 @@ Take a photo of an invoice and it appears in your dashboard. AI reads the detail
 3. **Check:** the app validates the GSTIN and confirms that the taxable value plus tax matches the total.
 4. **Save or review:** invoices that pass every check are saved automatically. The rest stay in the review queue with the reasons listed.
 
+## Architecture
+
+![Architecture diagram. The browser uploads an invoice to the Next.js server, which stores the file and asks the AI service to read it. The browser checks the details. Invoices that pass are saved to PostgreSQL automatically, and the rest go to a person for review.](docs/architecture.png)
+
+| Part | Code |
+|---|---|
+| Upload action | `app/(app)/files/actions.ts` |
+| Analyze API | `app/api/unsorted/analyze/route.ts` and `ai/` |
+| AI providers and keys | `lib/llm-config.ts` |
+| Invoice checks | `lib/gst.ts` and `lib/invoice-review.ts` |
+| Review page | `components/unsorted/analyze-form.tsx` |
+| Save action | `app/(app)/unsorted/actions.ts` |
+| Database | `prisma/schema.prisma` |
+
+The diagram shows the main path only. Email import and currency conversion, which come from TaxHacker, are left out.
+
+To edit it, open [`docs/architecture.excalidraw`](docs/architecture.excalidraw) at [excalidraw.com](https://excalidraw.com), then export it as `docs/architecture.png`.
+
 ## What this project adds to TaxHacker
 
 This is a modified version of [TaxHacker](https://github.com/vas3k/TaxHacker) by Vasily Zubarev, which provides the base app: uploads, AI providers, transactions, dashboard and export. This version adds:
