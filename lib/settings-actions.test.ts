@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
-vi.mock("@/ai/providers/llmProvider", () => ({ testLLMProvider: vi.fn() }))
 vi.mock("@/lib/config", () => ({ default: { selfHosted: { isEnabled: false } } }))
 vi.mock("@/lib/uploads", () => ({ uploadStaticImage: vi.fn() }))
-vi.mock("@/models/settings", () => ({ SELF_HOSTED_ONLY_SETTINGS: [], updateSettings: vi.fn() }))
+vi.mock("@/models/settings", () => ({ updateSettings: vi.fn() }))
 vi.mock("@/models/users", () => ({ updateUser: vi.fn() }))
 vi.mock("@/models/projects", () => ({ createProject: vi.fn(), updateProject: vi.fn(), deleteProject: vi.fn() }))
 vi.mock("@/models/categories", () => ({ createCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() }))

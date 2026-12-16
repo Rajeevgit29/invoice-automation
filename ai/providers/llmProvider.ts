@@ -152,97 +152,13 @@ async function requestLLMUnified(config: LLMConfig, req: LLMRequest): Promise<LL
 
     const concurrencyHint =
       info.status === 429 && (config.maxConcurrency ?? 1) > 1
-        ? " — rate-limited; lower \u201cMax concurrency\u201d for this provider in LLM settings and retry"
+        ? " — rate-limited; lower LLM_MAX_CONCURRENCY and retry"
         : ""
 
     return {
       output: {},
       provider: config.provider,
       error: `${detail}${status}${body}${concurrencyHint}${visionHint}`,
-    }
-  }
-}
-
-export interface LLMTestResult {
-  success: boolean
-  supportsVision: boolean
-  message: string
-}
-
-const TINY_TEST_IMAGE_BASE64 =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="
-
-export async function testLLMProvider(config: LLMConfig): Promise<LLMTestResult> {
-  try {
-    const temperature = 0
-    let model: LLMModel
-    if (config.provider === "openai") {
-      model = new ChatOpenAI({ apiKey: config.apiKey, model: config.model, temperature })
-    } else if (config.provider === "google") {
-      model = new ChatGoogleGenerativeAI({ apiKey: config.apiKey, model: config.model, temperature })
-    } else if (config.provider === "mistral") {
-      model = new ChatMistralAI({ apiKey: config.apiKey, model: config.model, temperature })
-    } else if (config.provider === "openai_compatible") {
-      model = new ChatOpenAI({
-        apiKey: config.apiKey || "not-needed",
-        model: config.model,
-        temperature,
-        configuration: { baseURL: config.baseUrl?.trim() },
-      })
-    } else {
-      return { success: false, supportsVision: false, message: `Unknown provider: ${config.provider}` }
-    }
-
-    const messages: BaseMessage[] = [
-      new HumanMessage({
-        content: [
-          { type: "text", text: "Reply with the single word: ok" },
-          { type: "image_url", image_url: { url: `data:image/png;base64,${TINY_TEST_IMAGE_BASE64}` } },
-        ],
-      }),
-    ]
-
-    const raw = await model.invoke(messages)
-    const rawContent = raw as { content: string | Array<{ text?: string }> }
-    const text =
-      typeof rawContent.content === "string"
-        ? rawContent.content
-        : Array.isArray(rawContent.content)
-          ? rawContent.content.map((c: { text?: string }) => c.text || "").join("")
-          : ""
-
-    return {
-      success: true,
-      supportsVision: true,
-      message: `Model responded: "${text.trim().slice(0, 100)}"`,
-    }
-  } catch (error: unknown) {
-    const causeMsg =
-      error instanceof Error && error.cause instanceof Error
-        ? error.cause.message
-        : (error as Record<string, unknown>)?.cause
-          ? String((error as Record<string, unknown>).cause)
-          : null
-    const errorMsg = error instanceof Error ? error.message : String(error)
-    const combined = [errorMsg, causeMsg].filter(Boolean).join(" | ")
-
-    const isVisionRejection =
-      combined.includes("content.type") ||
-      combined.includes("image_url") ||
-      (combined.includes("image") && combined.includes("not supported"))
-
-    if (isVisionRejection) {
-      return {
-        success: false,
-        supportsVision: false,
-        message: "This model does not support image input. Invoice analysis requires a vision-capable model.",
-      }
-    }
-
-    return {
-      success: false,
-      supportsVision: false,
-      message: `Connection failed: ${combined}`,
     }
   }
 }

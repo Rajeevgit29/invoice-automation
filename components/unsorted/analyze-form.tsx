@@ -65,7 +65,7 @@ export default function AnalyzeForm({
   fields,
   settings,
   analyzeConcurrency,
-  isLLMConfigured,
+  canAnalyze,
 }: {
   file: File
   categories: Category[]
@@ -74,7 +74,7 @@ export default function AnalyzeForm({
   fields: Field[]
   settings: Record<string, string>
   analyzeConcurrency: number
-  isLLMConfigured: boolean
+  canAnalyze: boolean
 }) {
   const { showNotification } = useNotification()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -277,7 +277,7 @@ export default function AnalyzeForm({
   }
 
   const shouldAutoAnalyze =
-    isLLMConfigured &&
+    canAnalyze &&
     settings.auto_analyze !== "false" &&
     !hasAnalyzed &&
     !file.isSplitted &&
@@ -302,7 +302,12 @@ export default function AnalyzeForm({
           <Badge variant="outline">This file has been split up</Badge>
         </div>
       ) : (
-        <Button className="w-full mb-6 py-6 text-lg" onClick={startAnalyze} disabled={isAnalyzing} data-analyze-button>
+        <Button
+          className="w-full mb-6 py-6 text-lg"
+          onClick={startAnalyze}
+          disabled={isAnalyzing || !canAnalyze}
+          data-analyze-button
+        >
           {isAnalyzing ? (
             <>
               <Loader2 className="mr-1 h-4 w-4 animate-spin" />

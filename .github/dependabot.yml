@@ -55,9 +55,6 @@ updates:
         patterns:
           - "@react-pdf/renderer"
           - pdf2pic
-      dnd-kit:
-        patterns:
-          - "@dnd-kit/*"
       testing:
         patterns:
           - vitest

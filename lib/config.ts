@@ -5,12 +5,6 @@ const envSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:7331"),
   PORT: z.string().default("7331"),
   SELF_HOSTED_MODE: z.enum(["true", "false"]).default("true"),
-  OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL_NAME: z.string().default("gpt-4o-mini"),
-  GOOGLE_API_KEY: z.string().optional(),
-  GOOGLE_MODEL_NAME: z.string().default("gemini-2.5-flash"),
-  MISTRAL_API_KEY: z.string().optional(),
-  MISTRAL_MODEL_NAME: z.string().default("mistral-medium-latest"),
   BETTER_AUTH_SECRET: z
     .string()
     .min(16, "Auth secret must be at least 16 characters")
@@ -52,14 +46,6 @@ const config = {
     isEnabled: env.SELF_HOSTED_MODE === "true",
     redirectUrl: "/self-hosted/redirect",
     welcomeUrl: "/self-hosted",
-  },
-  ai: {
-    openaiApiKey: env.OPENAI_API_KEY,
-    openaiModelName: env.OPENAI_MODEL_NAME,
-    googleApiKey: env.GOOGLE_API_KEY,
-    googleModelName: env.GOOGLE_MODEL_NAME,
-    mistralApiKey: env.MISTRAL_API_KEY,
-    mistralModelName: env.MISTRAL_MODEL_NAME,
   },
   auth: {
     secret: env.BETTER_AUTH_SECRET,

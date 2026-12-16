@@ -124,12 +124,12 @@ export default function BackupSettingsPage() {
       <Separator />
 
       <SettingsSection
-        title="Reset LLM settings"
-        description="Reset the system prompt and other LLM settings to their default values. Use only if something is broken."
+        title="Reset invoice instructions"
+        description="Restore the default instructions for reading invoices. Use only if something is broken."
       >
         <form action={resetLLMSettingsAction}>
           <Button variant="destructive" type="submit">
-            Reset main LLM prompt
+            Reset instructions
           </Button>
         </form>
       </SettingsSection>

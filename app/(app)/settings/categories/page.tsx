@@ -22,7 +22,7 @@ export default async function CategoriesSettingsPage() {
     <div className="space-y-8">
       <SettingsPageHeader
         title="Categories"
-        description="Create categories that reflect your income and expenses. Define an LLM prompt so AI can assign the right category automatically."
+        description="Create categories that reflect your income and expenses. Add AI instructions so it can assign the right category automatically."
       />
       <CategoryDefaultForm settings={settings} categories={categories} />
       <Separator />
@@ -30,7 +30,7 @@ export default async function CategoriesSettingsPage() {
         items={categoriesWithActions}
         columns={[
           { key: "name", label: "Name", editable: true },
-          { key: "llm_prompt", label: "LLM Prompt", editable: true },
+          { key: "llm_prompt", label: "AI Instructions", editable: true },
           { key: "color", label: "Color", type: "color", defaultValue: randomHexColor(), editable: true },
         ]}
         onDelete={async (code) => {

@@ -50,7 +50,7 @@ type SidebarApp = {
 
 const settingsItems = [
   { title: "Profile & Plan", href: "/settings/profile", icon: User },
-  { title: "LLM settings", href: "/settings/llm", icon: Sparkles },
+  { title: "Invoice processing", href: "/settings/llm", icon: Sparkles },
   { title: "Fields", href: "/settings/fields", icon: FormInput },
   { title: "Categories", href: "/settings/categories", icon: Tags },
   { title: "Projects", href: "/settings/projects", icon: FolderKanban },

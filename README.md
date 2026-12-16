@@ -19,6 +19,7 @@ This is a modified version of [TaxHacker](https://github.com/vas3k/TaxHacker) by
 - **GST support:** invoice number, supplier and buyer GSTIN, taxable value, CGST, SGST, IGST and cess
 - **Invoice checks:** GSTIN check character, tax rules and totals, in [`lib/gst.ts`](lib/gst.ts) and [`lib/invoice-review.ts`](lib/invoice-review.ts)
 - **Review step:** only verified invoices are saved automatically, and problems are explained as you edit
+- **Server-side AI keys:** keys are read from `.env` and never stored in the database or sent to the browser
 - **Phone camera button** on the dashboard
 - **Setup fixes:** database commands read `.env`, and the app starts on the documented port
 
@@ -28,14 +29,16 @@ You need Node.js 26 and PostgreSQL 17 or later. To read PDFs, also install Ghost
 
 ```bash
 npm install
-cp .env.example .env        # then set DATABASE_URL and BETTER_AUTH_SECRET
+cp .env.example .env        # then set DATABASE_URL, BETTER_AUTH_SECRET and one AI key
 createdb taxhacker          # use the same name as in DATABASE_URL
 npx prisma generate
 npm run build
 npm start
 ```
 
-Open http://localhost:7331 and add an OpenAI, Google Gemini or Mistral API key. You can also use a local model through any OpenAI-compatible server.
+Open http://localhost:7331.
+
+The AI key goes in `.env`: OpenAI, Google Gemini, Mistral or any OpenAI-compatible server, including local models. Restart the app after changing it.
 
 To use your phone, connect it to the same Wi-Fi and open `http://<your computer's IP address>:7331`.
 

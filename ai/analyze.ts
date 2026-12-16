@@ -1,8 +1,8 @@
 "use server"
 
 import { ActionState } from "@/lib/actions"
+import { isLLMConfigured, getLLMSettings } from "@/lib/llm-config"
 import { updateFile } from "@/models/files"
-import { getLLMSettings, getSettings } from "@/models/settings"
 import { AnalyzeAttachment } from "./attachments"
 import { requestLLM } from "./providers/llmProvider"
 
@@ -18,11 +18,13 @@ export async function analyzeTransaction(
   fileId: string,
   userId: string
 ): Promise<ActionState<AnalysisResult>> {
-  const settings = await getSettings(userId)
-  const llmSettings = getLLMSettings(settings)
+  if (!isLLMConfigured()) {
+    console.error("No AI provider is configured. Set an API key in .env and restart the server.")
+    return { success: false, error: "Automatic reading isn't available right now. You can enter the details by hand." }
+  }
 
   try {
-    const response = await requestLLM(llmSettings, {
+    const response = await requestLLM(getLLMSettings(), {
       prompt,
       schema,
       attachments,
@@ -48,10 +50,14 @@ export async function analyzeTransaction(
       },
     }
   } catch (error) {
+    // Provider errors can contain part of the API key, so the full message stays in the server log
     console.error("AI Analysis error:", error)
+    const isRateLimited = error instanceof Error && error.message.includes("(HTTP 429)")
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to analyze invoice",
+      error: isRateLimited
+        ? "Too many invoices at once (HTTP 429). Please try again in a minute."
+        : "This file couldn't be read automatically. Try again, or enter the details by hand.",
     }
   }
 }

@@ -13,22 +13,6 @@ export async function selfHostedGetStartedAction(formData: FormData) {
     await createUserDefaults(user.id)
   }
 
-  const apiKeys = [
-    "openai_api_key",
-    "google_api_key",
-    "mistral_api_key",
-    "openai_compatible_api_key",
-    "openai_compatible_base_url",
-  ]
-
-  for (const key of apiKeys) {
-    const value = formData.get(key)
-    if (value) {
-      await updateSettings(user.id, key, value as string)
-    }
-  }
-
-
   const defaultCurrency = formData.get("default_currency")
   if (defaultCurrency) {
     await updateSettings(user.id, "default_currency", defaultCurrency as string)

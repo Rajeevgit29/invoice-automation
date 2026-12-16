@@ -18,7 +18,7 @@ export default async function FieldsSettingsPage() {
     <div className="space-y-6">
       <SettingsPageHeader
         title="Fields"
-        description="Add custom fields to transactions, tweak LLM prompts, or hide fields you don't need. Leave the LLM prompt empty for fields you want to fill in manually."
+        description="Add custom fields to transactions, tweak AI instructions, or hide fields you don't need. Leave the AI instructions empty for fields you want to fill in manually."
       />
       <CrudTable
         items={fieldsWithActions}
@@ -32,7 +32,7 @@ export default async function FieldsSettingsPage() {
             defaultValue: "string",
             editable: true,
           },
-          { key: "llm_prompt", label: "LLM Prompt", editable: true },
+          { key: "llm_prompt", label: "AI Instructions", editable: true },
           {
             key: "isVisibleInList",
             label: "Show in transactions table",

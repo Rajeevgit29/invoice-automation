@@ -7,14 +7,14 @@ import { AnalyzeAllButton } from "@/components/unsorted/analyze-all-button"
 import { AnalyzeConcurrencyBadge } from "@/components/unsorted/analyze-concurrency-badge"
 import AnalyzeForm from "@/components/unsorted/analyze-form"
 import { getCurrentUser } from "@/lib/auth"
-import config from "@/lib/config"
+import { getAnalyzeConcurrency, isLLMConfigured } from "@/lib/llm-config"
 import { getCategories } from "@/models/categories"
 import { getCurrencies } from "@/models/currencies"
 import { getFields } from "@/models/fields"
 import { getUnsortedFiles } from "@/models/files"
 import { getProjects } from "@/models/projects"
-import { getAnalyzeConcurrency, getSettings, hasUsableLLMProvider } from "@/models/settings"
-import { FileText, PartyPopper, Settings, Upload } from "lucide-react"
+import { getSettings } from "@/models/settings"
+import { FileText, Info, PartyPopper, Upload } from "lucide-react"
 import { Metadata } from "next"
 import Link from "next/link"
 
@@ -31,8 +31,8 @@ export default async function UnsortedPage() {
   const currencies = await getCurrencies(user.id)
   const fields = await getFields(user.id)
   const settings = await getSettings(user.id)
-  const analyzeConcurrency = getAnalyzeConcurrency(settings)
-  const isLLMConfigured = hasUsableLLMProvider(settings)
+  const analyzeConcurrency = getAnalyzeConcurrency()
+  const canAnalyze = isLLMConfigured()
 
   return (
     <>
@@ -44,26 +44,13 @@ export default async function UnsortedPage() {
         </div>
       </header>
 
-      {config.selfHosted.isEnabled &&
-        !settings.openai_api_key &&
-        !settings.google_api_key &&
-        !settings.mistral_api_key &&
-        !settings.openai_compatible_base_url && (
-          <Alert>
-            <Settings className="h-4 w-4 mt-2" />
-            <div className="flex flex-row justify-between pt-2">
-              <div className="flex flex-col">
-                <AlertTitle>LLM provider API Key is required for analyzing files</AlertTitle>
-                <AlertDescription>
-                  Please set your LLM provider API key in the settings to use the analyze form.
-                </AlertDescription>
-              </div>
-              <Link href="/settings/llm">
-                <Button>Go to Settings</Button>
-              </Link>
-            </div>
-          </Alert>
-        )}
+      {!canAnalyze && (
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertTitle>Automatic reading isn&apos;t available right now</AlertTitle>
+          <AlertDescription>You can still enter the invoice details by hand.</AlertDescription>
+        </Alert>
+      )}
 
       <main className="flex flex-col gap-5">
         {files.map((file) => (
@@ -87,7 +74,7 @@ export default async function UnsortedPage() {
                 fields={fields}
                 settings={settings}
                 analyzeConcurrency={analyzeConcurrency}
-                isLLMConfigured={isLLMConfigured}
+                canAnalyze={canAnalyze}
               />
             </div>
           </Card>

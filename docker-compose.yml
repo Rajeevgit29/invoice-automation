@@ -6,6 +6,8 @@ services:
     image: taxhacker:local
     ports:
       - "127.0.0.1:7331:7331"
+    # AI keys. Anything listed under "environment" takes priority.
+    env_file: .env
     environment:
       - NODE_ENV=production
       - SELF_HOSTED_MODE=true

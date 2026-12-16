@@ -2,9 +2,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardTitle } from "@/components/ui/card"
 import { ColoredText } from "@/components/ui/colored-text"
 import { getCurrentUser } from "@/lib/auth"
-import config from "@/lib/config"
 import { getSettings, updateSettings } from "@/models/settings"
-import { Banknote, ChartBarStacked, FolderOpenDot, Key, TextCursorInput, X } from "lucide-react"
+import { Banknote, ChartBarStacked, FolderOpenDot, TextCursorInput, X } from "lucide-react"
 import { revalidatePath } from "next/cache"
 import Image from "next/image"
 import Link from "next/link"
@@ -50,7 +49,7 @@ export async function WelcomeWidget() {
               I even <strong>support crypto!</strong> Historical exchange rates for staking too.
             </li>
             <li>
-              All <strong>LLM prompts are configurable</strong>: for fields, categories and projects. You can go to
+              All <strong>AI instructions can be changed</strong>: for fields, categories and projects. You can go to
               settings and change them however you want.
             </li>
             <li>
@@ -87,14 +86,6 @@ export async function WelcomeWidget() {
           </Link>
         </div>
         <div className="flex flex-wrap gap-2 mt-8">
-          {config.selfHosted.isEnabled && !settings.openai_api_key && (
-            <Link href="/settings/llm">
-              <Button>
-                <Key className="h-4 w-4" />
-                Please give your ChatGPT key here
-              </Button>
-            </Link>
-          )}
           <Link href="/settings/currencies">
             <Button variant="outline">
               <Banknote className="h-4 w-4" />

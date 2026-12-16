@@ -1,6 +1,5 @@
 "use server"
 
-import { LLMConfig, LLMProvider, testLLMProvider } from "@/ai/providers/llmProvider"
 import {
   categoryFormSchema,
   currencyFormSchema,
@@ -11,20 +10,17 @@ import {
 import { userFormSchema } from "@/forms/users"
 import { ActionState } from "@/lib/actions"
 import { getCurrentUser } from "@/lib/auth"
-import config from "@/lib/config"
 import { uploadStaticImage } from "@/lib/uploads"
 import { codeFromName, randomHexColor } from "@/lib/utils"
 import { createCategory, deleteCategory, updateCategory } from "@/models/categories"
 import { createCurrency, deleteCurrency, updateCurrency } from "@/models/currencies"
 import { createField, deleteField, updateField } from "@/models/fields"
 import { createProject, deleteProject, updateProject } from "@/models/projects"
-import { SELF_HOSTED_ONLY_SETTINGS, SettingsMap, updateSettings } from "@/models/settings"
+import { SettingsMap, updateSettings } from "@/models/settings"
 import { updateUser } from "@/models/users"
 import { Prisma, User } from "@/prisma/client"
 import { revalidatePath } from "next/cache"
 import path from "path"
-
-const SELF_HOSTED_ONLY_SETTINGS_SET = new Set<string>(SELF_HOSTED_ONLY_SETTINGS)
 
 export async function saveSettingsAction(
   _prevState: ActionState<SettingsMap> | null,
@@ -38,9 +34,6 @@ export async function saveSettingsAction(
   }
 
   for (const key in validatedForm.data) {
-    if (SELF_HOSTED_ONLY_SETTINGS_SET.has(key) && !config.selfHosted.isEnabled) {
-      continue
-    }
     const value = validatedForm.data[key as keyof typeof validatedForm.data]
     if (value !== undefined) {
       await updateSettings(user.id, key, value)
@@ -51,21 +44,6 @@ export async function saveSettingsAction(
   revalidatePath("/settings/categories")
   revalidatePath("/settings/llm")
   return { success: true }
-}
-
-export async function testLLMProviderAction(
-  provider: string,
-  apiKey: string,
-  model: string,
-  baseUrl?: string
-): Promise<{ success: boolean; supportsVision: boolean; message: string }> {
-  const config: LLMConfig = {
-    provider: provider as LLMProvider,
-    apiKey,
-    model,
-    baseUrl,
-  }
-  return testLLMProvider(config)
 }
 
 export async function saveProfileAction(
