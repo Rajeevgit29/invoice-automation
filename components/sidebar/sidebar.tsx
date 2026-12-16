@@ -1,5 +1,6 @@
 "use client"
 
+import { AppLogo } from "@/components/app-logo"
 import { useNotification } from "@/app/(app)/context"
 import { UploadButton } from "@/components/files/upload-button"
 import {
@@ -34,7 +35,6 @@ import {
   Upload,
   User,
 } from "lucide-react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect } from "react"
@@ -85,7 +85,7 @@ export function AppSidebar({
       <Sidebar variant="inset" collapsible="icon">
         <SidebarHeader>
           <Link href="/" className="flex min-w-0 items-center gap-2">
-            <Image src="/logo/256.png" alt="Logo" className="h-10 w-10 shrink-0 rounded-lg" width={40} height={40} />
+            <AppLogo className="h-10 w-10" />
             <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-semibold text-base text-black">{accountTitle}</span>
               <span className="truncate text-xs text-muted-foreground">{accountSubtitle}</span>

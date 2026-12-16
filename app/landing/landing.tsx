@@ -1,3 +1,4 @@
+import { AppLogo } from "@/components/app-logo"
 import { ColoredText } from "@/components/ui/colored-text"
 import config from "@/lib/config"
 import Image from "next/image"
@@ -30,13 +31,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <Link href="/" className="flex items-center gap-2 group">
             <div className="relative">
-              <Image
-                src="/logo/256.png"
-                alt="Logo"
-                width={32}
-                height={32}
-                className="h-8 group-hover:scale-110 transition-transform duration-300"
-              />
+              <AppLogo className="h-8 w-8" />
               <div className="absolute inset-0 bg-gradient-to-r from-orange-500 to-amber-500 rounded-full opacity-20 blur-md group-hover:opacity-40 transition-opacity duration-300" />
             </div>
             <ColoredText className="text-2xl font-bold">TaxHacker</ColoredText>
