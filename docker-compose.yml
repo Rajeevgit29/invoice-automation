@@ -1,19 +1,20 @@
 services:
   app:
-    image: ghcr.io/vas3k/taxhacker:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: taxhacker:local
     ports:
-      - "7331:7331"
+      - "127.0.0.1:7331:7331"
     environment:
       - NODE_ENV=production
       - SELF_HOSTED_MODE=true
       - UPLOAD_PATH=/app/data/uploads
-      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/taxhacker
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taxhacker}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
-    depends_on:
-      - postgres
     security_opt:
       - no-new-privileges:true
     logging:
@@ -23,12 +24,12 @@ services:
         max-file: "3"
 
   cron:
-    image: ghcr.io/vas3k/taxhacker:latest
+    image: taxhacker:local
     environment:
       - NODE_ENV=production
       - SELF_HOSTED_MODE=true
       - UPLOAD_PATH=/app/data/uploads
-      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/taxhacker
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taxhacker}
       # Optional override. When unset, both containers use the same persisted secret from ./data.
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
     volumes:
@@ -49,13 +50,16 @@ services:
 
   postgres:
     image: postgres:17-alpine
+    container_name: taxhacker-postgres
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=taxhacker
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file}
+      - POSTGRES_DB=${POSTGRES_DB:-taxhacker}
     volumes:
       - ./pgdata:/var/lib/postgresql/data
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
     security_opt:
       - no-new-privileges:true
     logging:
