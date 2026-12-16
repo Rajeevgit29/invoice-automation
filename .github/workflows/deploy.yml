@@ -1,0 +1,139 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build image
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+
+  deploy:
+    name: Deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make envfile
+        run: |
+          umask 077
+          python3 - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.parse import quote, unquote, urlsplit
+
+          values = {key.removeprefix("secret_"): value for key, value in os.environ.items() if key.startswith("secret_") and value}
+          required = ['DATABASE_URL', 'BETTER_AUTH_SECRET', 'RESEND_API_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']
+          if not any(values.get(key) for key in ['OPENAI_API_KEY', 'GOOGLE_API_KEY', 'MISTRAL_API_KEY']):
+              required.append('OPENAI_API_KEY (or GOOGLE_API_KEY / MISTRAL_API_KEY)')
+          missing = [key for key in required if not values.get(key)]
+
+          if missing:
+              raise SystemExit("Missing production secrets: " + ", ".join(missing))
+
+          if len(values["BETTER_AUTH_SECRET"]) < 16:
+              raise SystemExit("BETTER_AUTH_SECRET must retain the existing production value (at least 16 characters)")
+
+          source_url = urlsplit(values.get("DATABASE_URL", ""))
+          username = unquote(source_url.username or "taxhacker")
+          password = unquote(source_url.password or "")
+          if not password:
+              raise SystemExit("DATABASE_URL must contain the production database credentials")
+          credentials = quote(username, safe="") + ":" + quote(password, safe="")
+          for key, port in [("DATABASE_URL", 6432), ("DIRECT_URL", 5432)]:
+              values[key] = f"postgresql://{credentials}@host.docker.internal:{port}/taxhacker"
+
+          values["TAXHACKER_IMAGE"] = os.environ["DEPLOY_IMAGE"]
+          lines = []
+
+          for key, value in sorted(values.items()):
+              lines.append(key + "=" + json.dumps(value.replace("$", "$$"), ensure_ascii=False) + "\n")
+
+          Path(os.environ["RUNNER_TEMP"], "deploy.env").write_text("".join(lines))
+          PYTHON
+        env:
+          DEPLOY_IMAGE: ${{ needs.build.outputs.image }}
+          secret_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          secret_BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          secret_DISABLE_SIGNUP: ${{ secrets.DISABLE_SIGNUP }}
+          secret_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          secret_OPENAI_MODEL_NAME: ${{ secrets.OPENAI_MODEL_NAME }}
+          secret_GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          secret_GOOGLE_MODEL_NAME: ${{ secrets.GOOGLE_MODEL_NAME }}
+          secret_MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          secret_MISTRAL_MODEL_NAME: ${{ secrets.MISTRAL_MODEL_NAME }}
+          secret_STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          secret_STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          secret_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          secret_RESEND_AUDIENCE_ID: ${{ secrets.RESEND_AUDIENCE_ID }}
+          secret_RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
+          secret_NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          secret_SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          secret_SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USERNAME }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${SSH_HOST:?Set PRODUCTION_SSH_HOST}"
+          : "${SSH_USER:?Set PRODUCTION_SSH_USERNAME}"
+          : "${SSH_KEY:?Set PRODUCTION_SSH_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Set PRODUCTION_SSH_KNOWN_HOSTS}"
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/deploy.key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/deploy.known_hosts"
+          ssh_options=(-i "$RUNNER_TEMP/deploy.key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/deploy.known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3)
+          target="$SSH_USER@$SSH_HOST"
+          stage_name=".deploy-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          stage="/home/vas3k/taxhacker.app/$stage_name"
+          ssh "${ssh_options[@]}" "$target" "umask 077 && mkdir -p '$stage'"
+          scp "${ssh_options[@]}" "$RUNNER_TEMP/deploy.env" docker-compose.production.yml etc/crontab "$target:$stage/"
+
+          ssh "${ssh_options[@]}" "$target" "bash -se -- '$stage_name'" <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          cd /home/vas3k/taxhacker.app
+          stage="$PWD/$1"
+          export DEPLOY_ENV_FILE="$stage/deploy.env"
+          trap 'rm -rf -- "$stage"' EXIT
+          compose=(docker compose --project-name taxhackerapp --project-directory "$PWD" -f "$stage/docker-compose.production.yml" --env-file "$DEPLOY_ENV_FILE")
+          "${compose[@]}" config --quiet
+          "${compose[@]}" pull
+          install -m 644 "$stage/docker-compose.production.yml" docker-compose.production.yml
+          mkdir -p etc
+          install -m 644 "$stage/crontab" etc/crontab
+
+          docker compose --project-name taxhackerapp -f docker-compose.production.yml --env-file "$DEPLOY_ENV_FILE" up -d --no-build --pull never --wait --wait-timeout 180
+          rm -f .env
+          REMOTE
+
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy.env" "$RUNNER_TEMP/deploy.key" "$RUNNER_TEMP/deploy.known_hosts"
