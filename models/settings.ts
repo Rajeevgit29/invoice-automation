@@ -100,21 +100,22 @@ export function getLLMSettings(settings: SettingsMap) {
   }
 }
 
-/**
- * Max concurrent "Analyze all" requests — the maxConcurrency of the first
- * provider requestLLM would actually use (first with a model + credentials),
- * mirroring its skip logic. Falls back to 1 (serial).
- */
+/** The first provider requestLLM would actually use (first with a model + credentials), mirroring its skip logic. */
+function findUsableLLMProvider(settings: SettingsMap) {
+  return getLLMSettings(settings).providers.find(
+    (config) =>
+      Boolean(config.model) &&
+      (config.provider === "openai_compatible" ? Boolean(config.baseUrl) : Boolean(config.apiKey))
+  )
+}
+
+export function hasUsableLLMProvider(settings: SettingsMap): boolean {
+  return findUsableLLMProvider(settings) !== undefined
+}
+
+/** Max concurrent "Analyze all" requests. Falls back to 1 (serial). */
 export function getAnalyzeConcurrency(settings: SettingsMap): number {
-  const { providers } = getLLMSettings(settings)
-  for (const config of providers) {
-    if (!config.model) continue
-    const hasCredentials =
-      config.provider === "openai_compatible" ? Boolean(config.baseUrl) : Boolean(config.apiKey)
-    if (!hasCredentials) continue
-    return config.maxConcurrency ?? 1
-  }
-  return 1
+  return findUsableLLMProvider(settings)?.maxConcurrency ?? 1
 }
 
 export const getSettings = cache(async (userId: string): Promise<SettingsMap> => {

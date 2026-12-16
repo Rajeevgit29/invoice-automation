@@ -104,6 +104,34 @@ export default function LLMSettingsForm({
           </div>
         )}
 
+        <div className="space-y-1">
+          <FormSelect
+            title="Analyze invoices automatically"
+            name="auto_analyze"
+            defaultValue={settings.auto_analyze || "true"}
+            items={[
+              { code: "true", name: "On: start the AI right after upload" },
+              { code: "false", name: "Off: wait for a click" },
+            ]}
+          />
+          <small className="text-muted-foreground">Each analysis uses your AI provider&apos;s paid quota.</small>
+        </div>
+
+        <div className="space-y-1">
+          <FormSelect
+            title="Save verified invoices automatically"
+            name="auto_save"
+            defaultValue={settings.auto_save || "true"}
+            items={[
+              { code: "true", name: "On: save when every check passes" },
+              { code: "false", name: "Off: a person approves every invoice" },
+            ]}
+          />
+          <small className="text-muted-foreground">
+            Invoices with missing details, an invalid GSTIN or totals that don&apos;t add up always wait for review.
+          </small>
+        </div>
+
         <FormTextarea
           title="Prompt for File Analysis Form"
           name="prompt_analyse_new_file"

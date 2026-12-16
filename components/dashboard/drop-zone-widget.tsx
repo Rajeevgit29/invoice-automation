@@ -41,7 +41,21 @@ export default function DashboardDropZoneWidget() {
   }
 
   return (
-    <div className="flex w-full h-full">
+    <div className="flex flex-col gap-3 w-full h-full">
+      {/* On phones this opens the camera directly, without the "choose a file" step */}
+      <label className="md:hidden flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground p-4 text-lg font-medium cursor-pointer">
+        <input
+          type="file"
+          className="sr-only"
+          accept="image/*"
+          capture="environment"
+          disabled={isUploading}
+          onChange={handleFileChange}
+        />
+        {isUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+        {isUploading ? "Uploading..." : "Take a photo of an invoice"}
+      </label>
+
       <label className="relative w-full h-full border-2 border-dashed rounded-lg transition-colors hover:border-primary cursor-pointer">
         <input
           type="file"

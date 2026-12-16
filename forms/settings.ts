@@ -21,6 +21,8 @@ export const settingsFormSchema = z.object({
   llm_providers: z.string().optional(),
   llm_attachment_format: z.enum(["webp", "png", "jpeg"]).optional(),
   prompt_analyse_new_file: z.string().optional(),
+  auto_analyze: z.enum(["true", "false"]).optional(),
+  auto_save: z.enum(["true", "false"]).optional(),
   is_welcome_message_hidden: z.string().optional(),
 })
 

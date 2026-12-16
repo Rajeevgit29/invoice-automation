@@ -16,14 +16,24 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ActionState } from "@/lib/actions"
 import { analyzeLimiter, analyzeProgress } from "@/lib/analyze-queue"
+import { reviewInvoice } from "@/lib/invoice-review"
 import { Category, Currency, Field, File, Project, Transaction } from "@/prisma/client"
 import { format } from "date-fns"
 import { ArrowDownToLine, Brain, Loader2, Trash2 } from "lucide-react"
-import { startTransition, useEffect, useActionState, useMemo, useState } from "react"
+import { startTransition, useEffect, useActionState, useMemo, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { DuplicateModal } from "../transactions/duplicate-modal"
+import { ReviewStatus } from "./review-status"
 
 const MAX_ANALYZE_RETRIES = 8
+
+// Files already started automatically in this tab. A failed file isn't retried on its own,
+// because every attempt costs money. The "Analyze" button still works.
+const autoAnalyzedFileIds = new Set<string>()
+
+// Other formats can't be shown to the AI as an image
+const canAnalyzeMimetype = (mimetype: string) => mimetype.startsWith("image/") || mimetype === "application/pdf"
+
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 function SaveButton({ isSaving }: { isSaving: boolean }) {
@@ -55,6 +65,7 @@ export default function AnalyzeForm({
   fields,
   settings,
   analyzeConcurrency,
+  isLLMConfigured,
 }: {
   file: File
   categories: Category[]
@@ -63,6 +74,7 @@ export default function AnalyzeForm({
   fields: Field[]
   settings: Record<string, string>
   analyzeConcurrency: number
+  isLLMConfigured: boolean
 }) {
   const { showNotification } = useNotification()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -140,6 +152,17 @@ export default function AnalyzeForm({
     }
   }, [file.filename, settings, extraFields, file.cachedParseResult])
   const [formData, setFormData] = useState(initialFormState)
+  const review = useMemo(() => reviewInvoice(formData, settings.default_currency), [formData, settings.default_currency])
+
+  const formRef = useRef<HTMLFormElement>(null)
+  const isAutoSavePending = useRef(false)
+
+  // Runs after the AI results are in the form, so what gets saved is exactly what was checked
+  useEffect(() => {
+    if (!isAutoSavePending.current) return
+    isAutoSavePending.current = false
+    if (review.canAutoSave) formRef.current?.requestSubmit()
+  }, [formData, review])
 
   async function saveAsTransaction(formData: FormData) {
     setSaveError("")
@@ -240,7 +263,8 @@ export default function AnalyzeForm({
             ([, value]) => value !== null && value !== undefined && value !== ""
           )
         )
-        setFormData({ ...formData, ...nonEmptyFields })
+        isAutoSavePending.current = settings.auto_save !== "false"
+        setFormData((prev) => ({ ...prev, ...nonEmptyFields }))
       }
     } catch (error) {
       analyzeProgress.setState(file.id, "error")
@@ -251,6 +275,25 @@ export default function AnalyzeForm({
       setAnalyzeStep("")
     }
   }
+
+  const shouldAutoAnalyze =
+    isLLMConfigured &&
+    settings.auto_analyze !== "false" &&
+    !hasAnalyzed &&
+    !file.isSplitted &&
+    canAnalyzeMimetype(file.mimetype)
+
+  useEffect(() => {
+    if (!shouldAutoAnalyze) return
+    const timer = setTimeout(() => {
+      if (autoAnalyzedFileIds.has(file.id)) return
+      autoAnalyzedFileIds.add(file.id)
+      startAnalyze()
+    }, 0)
+    return () => clearTimeout(timer)
+    // Only the first render of a new file should start the AI, not every edit of the form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file.id, shouldAutoAnalyze])
 
   return (
     <>
@@ -276,7 +319,9 @@ export default function AnalyzeForm({
 
       <div>{analyzeError && <FormError>{analyzeError}</FormError>}</div>
 
-      <form className="space-y-4" action={saveAsTransaction}>
+      {hasAnalyzed && !isAnalyzing && <ReviewStatus review={review} />}
+
+      <form ref={formRef} className="space-y-4" action={saveAsTransaction}>
         <input type="hidden" name="fileId" value={file.id} />
         <FormInput
           title={fieldMap.name.name}
@@ -406,18 +451,20 @@ export default function AnalyzeForm({
           required={fieldMap.note.isRequired}
         />
 
-        {extraFields.map((field) => (
-          <FormInput
-            key={field.code}
-            type="text"
-            title={field.name}
-            name={field.code}
-            value={formData[field.code as keyof typeof formData]}
-            onChange={(e) => setFormData((prev) => ({ ...prev, [field.code]: e.target.value }))}
-            hideIfEmpty={!field.isVisibleInAnalysis}
-            required={field.isRequired}
-          />
-        ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {extraFields.map((field) => (
+            <FormInput
+              key={field.code}
+              type="text"
+              title={field.name}
+              name={field.code}
+              value={formData[field.code as keyof typeof formData]}
+              onChange={(e) => setFormData((prev) => ({ ...prev, [field.code]: e.target.value }))}
+              hideIfEmpty={!field.isVisibleInAnalysis}
+              required={field.isRequired}
+            />
+          ))}
+        </div>
 
         {formData.items && formData.items.length > 0 && (
           <ToolWindow title="Detected items">

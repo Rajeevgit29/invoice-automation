@@ -55,6 +55,18 @@ export const DEFAULT_SETTINGS = [
     value: "webp",
   },
   {
+    code: "auto_analyze",
+    name: "Analyze invoices automatically",
+    description: "Start the AI as soon as an invoice is uploaded",
+    value: "true",
+  },
+  {
+    code: "auto_save",
+    name: "Save verified invoices automatically",
+    description: "Only when every check passes. Anything else waits for a person.",
+    value: "true",
+  },
+  {
     code: "is_welcome_message_hidden",
     name: "Do not show welcome message on dashboard",
     description: "",
